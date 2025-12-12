@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Hra: Trefuj kuličku</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#e8f2ff;
+      --card:#ffffff;
+      --accent:#2563eb; /* bluer accent */
+      --muted:#475569;
+      --glass: rgba(255,255,255,0.6);
+    }
+
+    *{box-sizing:border-box}
+    body{font-family:'Inter',system-ui,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,#dbeafe 0%, #e6f7ff 100%);margin:0;display:flex;flex-direction:column;align-items:center;min-height:100vh;color:#071133}
+    header{width:100%;background:linear-gradient(90deg,var(--accent),#06b6d4);color:#fff;padding:16px 18px;box-shadow:0 6px 24px rgba(79,70,229,0.12)}
+    header h1{margin:0;font-size:18px;font-weight:600}
+    .container{max-width:1000px;width:100%;padding:20px;box-sizing:border-box}
+    .panel{background:transparent;padding:0;border-radius:12px;display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+    .left{flex:1;min-width:300px}
+
+    .canvas-wrap{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,0.06);display:inline-block}
+    canvas{background:linear-gradient(180deg,#ffffff,#eef6ff);border-radius:10px;display:block;width:640px;height:360px}
+
+    .controls{width:300px;min-width:240px}
+    .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 8px 24px rgba(15,23,42,0.06);}
+    label{display:block;margin-bottom:8px;font-weight:600;color:#0f172a}
+    input[type="text"]{width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef8;background:var(--glass);margin-bottom:12px}
+
+    .stat{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:8px;background:linear-gradient(90deg,#fbfcff,#f3f6ff);margin-bottom:8px;border:1px solid rgba(99,102,241,0.06)}
+    .stat .value{font-weight:700;font-size:20px;color:var(--accent)}
+    .controls .buttons{margin:10px 0}
+    .btn{display:inline-block;padding:10px 14px;border-radius:9px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-weight:600;margin-right:8px;box-shadow:0 6px 16px rgba(79,70,229,0.12)}
+    .btn.secondary{background:#64748b;box-shadow:none}
+    .btn:active{transform:translateY(1px)}
+
+    .time-bar{height:12px;background:linear-gradient(90deg,#e6eefb,#f1f5ff);border-radius:8px;overflow:hidden;margin:8px 0}
+    .time-fill{height:100%;background:linear-gradient(90deg,var(--accent),#06b6d4);width:100%;transition:width 0.25s linear}
+
+    .scores{margin-top:12px}
+    .scores h3{margin:6px 0 8px;font-size:14px}
+  .scores ul{padding-left:16px;margin:6px 0;color:var(--muted)}
+  .scores ul li{margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  .medal{font-size:20px;display:inline-block;width:28px;text-align:center}
+
+    .small{font-size:13px;color:var(--muted)}
+    .error{color:#d32f2f;font-weight:700;margin-top:6px}
+    @media(max-width:900px){canvas{width:100%;height:calc(100vw*0.56)}}
+    /* decorative animated blobs */
+    .bg-blob{
+      position:fixed;pointer-events:none;border-radius:50%;filter:blur(36px);opacity:0.55;mix-blend-mode:screen;transform:translate3d(0,0,0);
+    }
+  .bg-blob.b1{width:420px;height:420px;left:-160px;top:-120px;background:linear-gradient(135deg,#9be7ff,#6ea8ff);animation:blob1 12s ease-in-out infinite}
+  .bg-blob.b2{width:480px;height:480px;right:-160px;bottom:-90px;background:linear-gradient(135deg,#81e6d9,#60a5fa);animation:blob2 16s ease-in-out infinite}
+    @keyframes blob1{0%{transform:translateY(0) scale(1)}50%{transform:translateY(30px) scale(1.05)}100%{transform:translateY(0) scale(1)}}
+    @keyframes blob2{0%{transform:translateY(0) scale(1)}50%{transform:translateY(-36px) scale(1.06)}100%{transform:translateY(0) scale(1)}}
+
+    /* dancing leopard */
+    .leopard{position:fixed;right:18px;bottom:18px;font-size:140px;transform-origin:center;z-index:30;pointer-events:none;filter:drop-shadow(0 18px 30px rgba(15,23,42,0.18))}
+    .leopard.dance{animation:leap 0.9s ease-in-out infinite alternate}
+    .leopard.wiggle{animation:wiggle 0.45s ease-in-out}
+    @keyframes leap{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-10px) rotate(6deg)}}
+    @keyframes wiggle{0%{transform:scale(1) rotate(0)}50%{transform:scale(1.12) rotate(6deg)}100%{transform:scale(1) rotate(-6deg)}}
+
+    /* penguin (left corner) */
+    .penguin{position:fixed;left:18px;bottom:18px;font-size:120px;transform-origin:center;z-index:30;pointer-events:none;filter:drop-shadow(0 16px 28px rgba(7,17,51,0.14))}
+    .penguin.wiggle{animation:wiggle 0.45s ease-in-out}
+    @media(max-width:640px){
+      .leopard{font-size:96px;right:12px;bottom:12px}
+      .penguin{font-size:72px;left:12px;bottom:12px}
+    }
+    /* final countdown box shown in last 10 seconds */
+    .final-countdown{
+      position:absolute;right:-128px;top:50%;transform:translateY(-50%);background:linear-gradient(180deg,#ffffff,#f0f9ff);color:var(--accent);padding:14px 18px;border-radius:12px;border:1px solid rgba(37,99,235,0.06);font-weight:800;font-size:56px;box-shadow:0 14px 40px rgba(2,6,23,0.12);display:none;min-width:110px;text-align:center}
+    .final-countdown.pulse{animation:pulse 0.8s ease-in-out infinite}
+    @keyframes pulse{0%{transform:translateY(-50%) scale(1)}50%{transform:translateY(-50%) scale(1.08)}100%{transform:translateY(-50%) scale(1)} }
+    @media(max-width:900px){ .final-countdown{right:12px;top:12px;transform:none;font-size:42px} }
+    /* end overlay styles */
+    #endOverlay{position:fixed;inset:0;background:rgba(2,6,23,0.55);display:flex;align-items:center;justify-content:center;z-index:100}
+    #endOverlay[aria-hidden="true"]{display:none}
+    #endOverlay .end-inner{background:linear-gradient(180deg,#ffffff,#f3fbff);padding:28px;border-radius:18px;text-align:center;box-shadow:0 20px 80px rgba(2,6,23,0.5);min-width:320px}
+    #endEmoji{font-size:120px;margin-bottom:8px;filter:drop-shadow(0 16px 30px rgba(2,6,23,0.25))}
+    @media(max-width:640px){#endEmoji{font-size:80px} #endOverlay .end-inner{min-width:260px;padding:18px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container"><h1>Trefuj kuličku — kolik trefíš za čas?</h1></div>
+  </header>
+
+  <main class="container">
+    <!-- decorative background blobs -->
+    <div class="bg-blob b1" aria-hidden="true"></div>
+    <div class="bg-blob b2" aria-hidden="true"></div>
+    <div class="panel">
+      <div class="left">
+        <div style="position:relative;display:inline-block">
+          <div class="canvas-wrap card">
+            <canvas id="gameCanvas" width="640" height="360"></canvas>
+          </div>
+          <div id="finalCountdown" class="final-countdown" aria-hidden="true">10</div>
+        </div>
+        <p class="small">Klikni na kuličku co nejvíckrát. Po skončení se skóre uloží.</p>
+      </div>
+
+      <aside class="controls">
+        <div class="card">
+          <label for="playerName">Jméno hráče</label>
+          <input id="playerName" type="text" placeholder="Zadej jméno" required>
+          <div id="nameError" class="error small" style="display:none">Jméno je povinné</div>
+
+          <div class="stat"><div class="label">Čas</div><div class="value"><span id="timeDisplay">30</span>s</div></div>
+          <div class="time-bar" aria-hidden="true"><div id="timeFill" class="time-fill"></div></div>
+
+          <div class="stat"><div class="label">Skóre</div><div class="value" id="scoreDisplay">0</div></div>
+
+          <div class="buttons">
+            <button id="startBtn" class="btn">Start</button>
+            <button id="stopBtn" class="btn secondary">Stop</button>
+            <button id="resetBtn" class="btn secondary">Reset</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>Nejlepší výsledky</h3>
+          <ul id="bestList"></ul>
+          <h3 style="margin-top:10px">Poslední výsledky</h3>
+          <ul id="recentList"></ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- dancing leopard emoji in corner -->
+  <div class="leopard dance" id="leopard" aria-hidden="true">🐆</div>
+  <div class="penguin" id="penguin" aria-hidden="true">🐧</div>
+
+  <!-- end overlay shown when game ends -->
+  <div id="endOverlay" style="display:none;" aria-hidden="true">
+    <div class="end-inner">
+      <div id="endEmoji">😄</div>
+      <div id="endText" class="small">Skóre: <span id="endScore">0</span></div>
+      <div style="margin-top:18px">
+        <button id="playAgainBtn" class="btn">Hrát znovu</button>
+        <button id="closeOverlayBtn" class="btn secondary">Zavřít</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
+
